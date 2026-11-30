@@ -6,23 +6,23 @@
   profile: (
     name: "Alex River",
     email: "alex.river@example.com",
-    phone: "+1 (555) 123-4567",
+    phone: "+44 7700 900123",
     url: "linkedin.com/in/alexriver",
-    website: "alexriver.dev",
-    location: "San Francisco, CA",
-    citizenship: "US Citizen",
+    website: "github.com/alexriver",
+    location: "London, UK (Open to Relocation)",
+    citizenship: "UK Right to Work",
   ),
-  job_title: "Fullstack Engineer",
+  job_title: "Full-Stack Software Engineer",
   cover_letter: (
     company: "Acme Corp",
     recipient: "Engineering Hiring Team",
-    date: "September 2026",
-    address: ("San Francisco, CA",),
-    subject: "Application for Fullstack Engineer",
+    date: "30 November 2026",
+    address: ("London, UK",),
+    subject: "Application for Full-Stack Software Engineer",
     paragraphs: (
-      "When I read about Acme Corp's recent initiative to modernize its core data pipelines, it immediately resonated with my background in distributed systems. Having spent the last several years architecting high-throughput backend services in Rust and Go, I know firsthand the operational hurdles of scaling stateful workloads without compromising latency.",
-      "At CloudScale Systems, I faced a similar scaling bottleneck across our microservices fleet. By designing an event-driven caching layer with Redis and profiling bottlenecks using Tokio metrics, my team reduced end-to-end request latency by 40% and improved peak throughput by 2.5x. I prioritize writing verifiable, zero-regression code with thorough integration testing and clear observability.",
-      "Beyond technical execution, I thrive in collaborative engineering cultures that value clear communication and pragmatic decision-making. I would welcome the opportunity to discuss how my hands-on background in systems architecture and backend reliability can support Acme Corp's engineering roadmap.",
+      "When I read about Acme Corp's migration to event-driven edge services, it matched the exact work I have been doing in TypeScript, Hono, and Cloudflare Workers.",
+      "At CloudScale Systems, I migrated our core booking and payment platform to a decoupled monorepo, introducing signed webhook verification and automated Playwright/Vitest suites.",
+      "I would welcome the chance to discuss how my hands-on full-stack background can support your team.",
     ),
     sign_off: "Sincerely,",
   ),
@@ -34,16 +34,23 @@
 #let job_title = letter_data.at("job_title", default: "Software Engineer")
 
 // STYLING DESIGN TOKENS (Shared with default_resume_template.typ)
-#let primary_color = rgb("#111827")   // Near black for headings & signatures
-#let accent_color = rgb("#1d4ed8")    // Professional crisp blue
+#let primary_color = rgb("#111827")   // Near-black for headings & signatures
+#let accent_color = rgb("#1d4ed8")    // Crisp cobalt blue
 #let secondary_color = rgb("#4b5563") // Slate gray for metadata/dates
-#let body_color = rgb("#1f2937")      // Dark gray for high contrast readable body text
+#let muted_rule = rgb("#d1d5db")      // Subtle divider gray
+#let body_color = rgb("#1f2937")      // High-contrast readable body text
+
+#set document(
+  title: profile.name + " - Cover Letter - " + cl.at("company", default: ""),
+  author: profile.name,
+)
 
 #set page(
   paper: "a4",
-  margin: (x: 0.65in, top: 0.6in, bottom: 0.6in),
+  margin: (x: 0.65in, top: 0.58in, bottom: 0.58in),
 )
 
+// Note: Embedded font family is Liberation Sans (Regular, Bold, Italic, BoldItalic only)
 #set text(
   font: "Liberation Sans",
   lang: "en",
@@ -52,31 +59,38 @@
   weight: "regular",
 )
 
-#set par(leading: 0.55em, justify: false)
+#set par(leading: 0.58em, justify: false)
 
-// 2. HEADER COMPONENT (Matching Resume Header)
+// 2. HEADER COMPONENT (Two-line layout matching Resume Header)
 #let header_component(profile, job_title) = {
-  let contact_items = ()
-  if profile.at("phone", default: "") != "" { contact_items.push(profile.phone) }
-  if profile.at("email", default: "") != "" { contact_items.push(link("mailto:" + profile.email)[#profile.email]) }
-  if profile.at("url", default: "") != "" { contact_items.push(link("https://" + profile.url)[#profile.url]) }
-  if profile.at("website", default: "") != "" { contact_items.push(link("https://" + profile.website)[#profile.website]) }
-  if profile.at("location", default: "") != "" { contact_items.push(profile.location) }
-  if profile.at("citizenship", default: "") != "" { contact_items.push(profile.citizenship) }
+  let contact_row = ()
+  if profile.at("phone", default: "") != "" { contact_row.push(profile.phone) }
+  if profile.at("email", default: "") != "" { contact_row.push(link("mailto:" + profile.email)[#profile.email]) }
+  if profile.at("url", default: "") != "" { contact_row.push(link("https://" + profile.url)[#profile.url]) }
+  if profile.at("website", default: "") != "" { contact_row.push(link("https://" + profile.website)[#profile.website]) }
+
+  let meta_row = ()
+  if profile.at("location", default: "") != "" { meta_row.push(profile.location) }
+  if profile.at("citizenship", default: "") != "" { meta_row.push(profile.citizenship) }
 
   align(center)[
-    #text(size: 22pt, weight: "bold", fill: primary_color)[#profile.name] \
-    #v(3pt)
+    #text(size: 20pt, weight: "bold", fill: primary_color)[#profile.name] \
+    #v(2pt)
     #if job_title != "" and job_title != "N/A" [
-      #text(size: 11pt, weight: "semibold", fill: accent_color, tracking: 0.03em)[#job_title] \
-      #v(4pt)
+      #text(size: 10.5pt, weight: "bold", fill: accent_color, tracking: 0.03em)[#job_title] \
+      #v(3pt)
     ]
-    #text(size: 8.5pt, fill: secondary_color)[
-      #contact_items.join("  |  ")
+    #if contact_row.len() > 0 [
+      #text(size: 8.5pt, fill: secondary_color)[#contact_row.join("  |  ")]
+    ]
+    #if meta_row.len() > 0 [
+      \
+      #v(1pt)
+      #text(size: 8.4pt, fill: secondary_color)[#meta_row.join("  |  ")]
     ]
   ]
   v(6pt)
-  line(length: 100%, stroke: 0.6pt + rgb("#d1d5db"))
+  line(length: 100%, stroke: 0.6pt + muted_rule)
   v(10pt)
 }
 
@@ -90,7 +104,7 @@
       #text(weight: "bold", fill: primary_color)[#cl.recipient] \
     ]
     #if cl.at("company", default: "") != "" [
-      #text(weight: "semibold", fill: body_color)[#cl.company] \
+      #text(weight: "bold", fill: body_color)[#cl.company] \
     ]
     #if cl.at("address", default: ()) != () [
       #for line in cl.address [
