@@ -3,10 +3,16 @@ use color_eyre::Result;
 use crossterm::event::{self, Event, KeyEventKind};
 use ratatui::backend::TestBackend;
 use ratatui::{DefaultTerminal, Terminal};
+#[cfg(target_os = "linux")]
+use std::ffi::OsString;
 use std::fs;
+#[cfg(target_os = "linux")]
+use std::io::IsTerminal;
 
 use resume_pipeline::app::{App, CurrentScreen};
 use resume_pipeline::cli::{dump_preset_schema, Cli};
+#[cfg(target_os = "linux")]
+use resume_pipeline::desktop;
 use resume_pipeline::models::SelectionPreset;
 use resume_pipeline::pdf;
 use resume_pipeline::ui::render_ui;
@@ -15,6 +21,28 @@ fn main() -> Result<()> {
     color_eyre::install()?;
 
     let cli = Cli::parse();
+
+    #[cfg(target_os = "linux")]
+    {
+        if cli.install_desktop {
+            let exe = std::env::current_exe()?;
+            let paths = desktop::install_desktop_integration(&exe)?;
+            println!(
+                "Installed desktop entry: {}\nInstalled SVG icon:     {}\nInstalled PNG icons:    {}, {}",
+                paths.desktop_file.display(),
+                paths.svg_icon.display(),
+                paths.png_256_icon.display(),
+                paths.png_128_icon.display()
+            );
+            return Ok(());
+        }
+
+        if cli.uninstall_desktop {
+            desktop::uninstall_desktop_integration()?;
+            println!("Removed Resume Pipeline XDG desktop entry and icons.");
+            return Ok(());
+        }
+    }
 
     let is_list = cli.list_items
         || cli.command.as_deref() == Some("list")
@@ -225,6 +253,18 @@ fn main() -> Result<()> {
     }
 
     // 7. Interactive TUI Mode
+    #[cfg(target_os = "linux")]
+    {
+        if cli.window || !std::io::stdin().is_terminal() {
+            let forwarded: Vec<OsString> = std::env::args_os()
+                .skip(1)
+                .filter(|arg| arg != "--window")
+                .collect();
+            desktop::launch_in_dedicated_terminal(&forwarded)?;
+            return Ok(());
+        }
+    }
+
     let mut terminal = ratatui::init();
     let app_result = run(&mut terminal, &mut app);
     ratatui::restore();

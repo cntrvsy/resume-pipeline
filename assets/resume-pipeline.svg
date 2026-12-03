@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E2534"/>
+      <stop offset="100%" stop-color="#0E121B"/>
+    </linearGradient>
+    <linearGradient id="yamlGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#20283A"/>
+      <stop offset="100%" stop-color="#151B28"/>
+    </linearGradient>
+    <linearGradient id="pdfGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="pipeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Base Rounded Tile -->
+  <rect x="8" y="8" width="112" height="112" rx="20" fill="url(#bgGrad)" stroke="#334155" stroke-width="2"/>
+
+  <!-- Left/Back Card: YAML Terminal Source -->
+  <rect x="18" y="20" width="56" height="72" rx="8" fill="url(#yamlGrad)" stroke="#22D3EE" stroke-width="1.5"/>
+  <!-- Window Dots -->
+  <circle cx="25" cy="27" r="2" fill="#EF4444"/>
+  <circle cx="32" cy="27" r="2" fill="#FACC15"/>
+  <circle cx="39" cy="27" r="2" fill="#22C55E"/>
+  <!-- YAML Prompt & Key/Value Bars -->
+  <rect x="24" y="36" width="14" height="4" rx="2" fill="#22D3EE"/>
+  <rect x="41" y="36" width="24" height="4" rx="2" fill="#64748B"/>
+  <rect x="24" y="45" width="18" height="4" rx="2" fill="#FACC15"/>
+  <rect x="45" y="45" width="20" height="4" rx="2" fill="#475569"/>
+  <rect x="28" y="54" width="12" height="4" rx="2" fill="#34D399"/>
+  <rect x="43" y="54" width="16" height="4" rx="2" fill="#475569"/>
+  <rect x="28" y="63" width="16" height="4" rx="2" fill="#22D3EE"/>
+  <rect x="28" y="72" width="14" height="4" rx="2" fill="#FACC15"/>
+
+  <!-- Right/Front Card: Compiled Resume PDF -->
+  <rect x="54" y="34" width="56" height="76" rx="8" fill="url(#pdfGrad)" stroke="#94A3B8" stroke-width="1.5"/>
+  <!-- Header Accent & Title -->
+  <rect x="61" y="42" width="18" height="10" rx="3" fill="#0F172A"/>
+  <rect x="64" y="45" width="12" height="4" rx="1.5" fill="#22D3EE"/>
+  <rect x="83" y="43" width="20" height="4" rx="2" fill="#0F172A"/>
+  <rect x="83" y="49" width="14" height="3" rx="1.5" fill="#64748B"/>
+  <!-- Section Divider -->
+  <rect x="61" y="57" width="42" height="2" rx="1" fill="#22D3EE"/>
+  <!-- Verified Bullet Rows -->
+  <circle cx="63.5" cy="66" r="2.5" fill="#10B981"/>
+  <rect x="69" y="64" width="33" height="4" rx="2" fill="#334155"/>
+  <rect x="69" y="70" width="25" height="3" rx="1.5" fill="#94A3B8"/>
+
+  <circle cx="63.5" cy="79" r="2.5" fill="#10B981"/>
+  <rect x="69" y="77" width="31" height="4" rx="2" fill="#334155"/>
+  <rect x="69" y="83" width="27" height="3" rx="1.5" fill="#94A3B8"/>
+
+  <circle cx="63.5" cy="92" r="2.5" fill="#10B981"/>
+  <rect x="69" y="90" width="29" height="4" rx="2" fill="#334155"/>
+  <rect x="69" y="96" width="20" height="3" rx="1.5" fill="#94A3B8"/>
+
+  <!-- Pipeline Connector Pill Badge (Center-Left bridge) -->
+  <rect x="33" y="84" width="28" height="16" rx="8" fill="#0F172A" stroke="url(#pipeGrad)" stroke-width="2"/>
+  <path d="M 40 92 L 51 92 M 47 87 L 53 92 L 47 97" fill="none" stroke="url(#pipeGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

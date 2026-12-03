@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.resume_pipeline</id>
+
+  <name>Resume Pipeline</name>
+  <summary>Targeted YAML &amp; Typst resume and cover letter builder in your terminal</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <developer id="io.github.resume_pipeline">
+    <name>cntrvsy</name>
+  </developer>
+
+  <url type="homepage">https://github.com/cntrvsy/resume-pipeline</url>
+  <url type="bugtracker">https://github.com/cntrvsy/resume-pipeline/issues</url>
+
+  <description>
+    <p>
+      Resume Pipeline is a Ratatui terminal application and CLI tool for building
+      targeted, zero-drift resumes and matching cover letters from master YAML files
+      compiled through an embedded Typst engine.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.resume_pipeline.desktop</launchable>
+
+  <categories>
+    <category>Office</category>
+    <category>Utility</category>
+  </categories>
+
+  <provides>
+    <binary>resume-pipeline</binary>
+  </provides>
+
+  <content_rating type="oars-1.1" />
+</component>

@@ -87,11 +87,29 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      # 3. Create Release
+      # 3. Package Linux desktop tarball (binary + installer + .desktop + icons)
+      - name: Package Linux Release Tarball
+        run: |
+          PKG_NAME="resume-pipeline-x86_64-linux"
+          mkdir -p "${PKG_NAME}"
+          cp artifacts/resume-pipeline-linux-x86_64 "${PKG_NAME}/resume-pipeline"
+          chmod +x "${PKG_NAME}/resume-pipeline"
+          cp install.sh "${PKG_NAME}/"
+          cp assets/io.github.resume_pipeline.desktop "${PKG_NAME}/"
+          cp assets/io.github.resume_pipeline.metainfo.xml "${PKG_NAME}/"
+          cp assets/icon-256.png "${PKG_NAME}/"
+          cp assets/resume-pipeline.png "${PKG_NAME}/"
+          cp assets/resume-pipeline.svg "${PKG_NAME}/"
+          cp README.md "${PKG_NAME}/"
+          cp LICENSE "${PKG_NAME}/"
+          tar -czf "${PKG_NAME}.tar.gz" "${PKG_NAME}"
+
+      # 4. Create Release
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             resume-data.zip
+            resume-pipeline-x86_64-linux.tar.gz
             artifacts/*
           generate_release_notes: true

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Resume Pipeline
+Comment=Targeted YAML & Typst resume builder TUI
+Exec=resume-pipeline --window
+Icon=io.github.resume_pipeline
+Terminal=false
+Type=Application
+Categories=Office;Utility;ConsoleOnly;
+StartupWMClass=io.github.resume_pipeline
+StartupNotify=true
+Keywords=resume;cv;typst;yaml;tui;pdf;
