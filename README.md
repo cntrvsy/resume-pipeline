@@ -10,12 +10,25 @@ A Terminal User Interface (TUI) & CLI application built with **Ratatui** for gen
 
 ### Installation
 
-1. Download the latest binary and `resume-data.zip` from [Releases](https://github.com/cntrvsy/resume-pipeline/releases).
+#### Linux Archive (Includes Desktop Icon & Floating Launcher)
+1. Download `resume-pipeline-x86_64-linux.tar.gz` and `resume-data.zip` from [Releases](https://github.com/cntrvsy/resume-pipeline/releases).
+2. Extract both archives and run `./install.sh` (installs the binary to `~/.local/bin` and registers `.desktop` + `hicolor` icons in `~/.local/share`):
+   ```bash
+   tar -xzf resume-pipeline-x86_64-linux.tar.gz
+   unzip resume-data.zip -d resume-pipeline-x86_64-linux/
+   cd resume-pipeline-x86_64-linux && ./install.sh
+   ```
+
+#### Standalone Binary (Linux / macOS / Windows)
+1. Download the platform binary and `resume-data.zip` from [Releases](https://github.com/cntrvsy/resume-pipeline/releases).
 2. Unzip `resume-data.zip` into the same directory as the executable.
-3. Run the executable:
+3. Run the executable (on Linux, pass `--install-desktop` to register its app icon, or `--window` to open a dedicated floating terminal):
    ```bash
    ./resume-pipeline
    ```
+
+#### Arch Linux / CachyOS (`PKGBUILD`)
+A packaging recipe is available at [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD) to install system-wide (`/usr/bin`, `/usr/share/applications`, and `/usr/share/icons/hicolor`).
 
 ### Building from Source
 
@@ -156,6 +169,31 @@ Output ONLY valid YAML matching `resume-pipeline --dump-schema`. Do not wrap wit
 | `--list-items`          | List all selectable job titles, projects, education, and experience bullets       |
 | `-c`, `--validate`      | Dry-run preset validation without compiling PDF or launching TUI                  |
 | `--json`                | Output machine-readable JSON status and diagnostics                               |
+| `--window`              | Launch TUI in a dedicated floating terminal window (`112×30`)                     |
+| `--install-desktop`     | Install XDG `.desktop` entry and `hicolor` icons to `~/.local/share`              |
+| `--uninstall-desktop`   | Remove XDG `.desktop` entry and `hicolor` icons from `~/.local/share`             |
+
+## Compositor Window Rules (Wayland)
+
+When launched with `resume-pipeline --window` (or via its [`.desktop` entry](assets/io.github.resume_pipeline.desktop)), the dedicated terminal window uses `app-id` / `class` = `io.github.resume_pipeline` (`112×30` cells):
+
+### Niri (`~/.config/niri/config.kdl`)
+```kdl
+window-rule {
+    match app-id="io.github.resume_pipeline"
+    open-floating true
+}
+```
+
+### Hyprland (`~/.config/hypr/hyprland.conf`)
+```ini
+windowrulev2 = float, class:^(io\.github\.resume_pipeline)$
+```
+
+### Sway (`~/.config/sway/config`)
+```sway
+for_window [app_id="io.github.resume_pipeline"] floating enable
+```
 
 ## Keyboard Shortcuts
 
@@ -184,6 +222,23 @@ Output ONLY valid YAML matching `resume-pipeline --dump-schema`. Do not wrap wit
 ├── output/                                # Generated PDFs
 └── src/                                   # Rust source code
 ```
+
+## AI Usage Disclosure (0rwx Framework)
+
+<p align="center">
+  <a href="https://0rwx.com/">
+    <img src="assets/AI-W-light.svg" width="60" height="60" alt="0rwx AI:W - Assisted / Human Reviewed" />
+  </a>
+  <br />
+  <strong>Level AI:W — Assisted / Human Reviewed</strong>
+  <br />
+  <em>Standardized AI transparency notation (<a href="https://0rwx.com/">0rwx.com</a>)</em>
+</p>
+
+Resume Pipeline is developed following the **[0rwx framework](https://0rwx.com/)** at level **AI:W (Assisted / Human Reviewed)**:
+
+- **AI Pair Programming**: Architectural prototyping, Ratatui TUI screens, CLI preset workflows, SVG/XDG desktop packaging scaffolds, and documentation updates were conducted in pair programming sessions with **Google Antigravity** and **Gemini** models.
+- **Human Engineering & Verification**: All YAML selection matching, zero-drift preset validation, embedded Typst PDF compilation templates, and unit test suites (32 Rust tests) are directed, reviewed, and verified by human engineering.
 
 ## 📄 License
 

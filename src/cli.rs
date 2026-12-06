@@ -55,6 +55,21 @@ pub struct Cli {
     /// List all selectable job titles, projects, education, and experience bullets
     #[arg(long, alias = "dump-data")]
     pub list_items: bool,
+
+    /// Launch the interactive TUI inside a dedicated floating terminal window (112x30)
+    #[cfg(target_os = "linux")]
+    #[arg(long)]
+    pub window: bool,
+
+    /// Install XDG .desktop entry and icons to ~/.local/share
+    #[cfg(target_os = "linux")]
+    #[arg(long)]
+    pub install_desktop: bool,
+
+    /// Remove XDG .desktop entry and icons from ~/.local/share
+    #[cfg(target_os = "linux")]
+    #[arg(long)]
+    pub uninstall_desktop: bool,
 }
 
 pub fn dump_preset_schema() -> String {
