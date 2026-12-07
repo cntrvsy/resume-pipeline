@@ -17,7 +17,7 @@ clap = { version = "4.5", features = ["derive"] }
 
 
 # --- TYPST CORE DEPS ---
-typst = "0.12.0"       # Core compiler
+typst = "0.15.1"       # Core compiler
 typst-pdf = "0.12.0"   # PDF exporter
 time = "0.3"           # Required for the 'World' environment
 comemo = "0.4"         # Typst's caching system
