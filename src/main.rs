@@ -25,7 +25,7 @@ fn main() -> Result<()> {
     #[cfg(target_os = "linux")]
     {
         if cli.install_desktop {
-            let exe = std::env::current_exe()?;
+            let exe = desktop::resolve_self_exe()?;
             let paths = desktop::install_desktop_integration(&exe)?;
             println!(
                 "Installed desktop entry: {}\nInstalled SVG icon:     {}\nInstalled PNG icons:    {}, {}",
@@ -78,6 +78,7 @@ fn main() -> Result<()> {
     // 3. Load Master Data & Apply Presets
     let mut app = App::new();
     let mut report_opt = None;
+    let mut loaded_preset: Option<SelectionPreset> = None;
 
     if let Some(ref preset_path) = cli.preset {
         let preset_str = fs::read_to_string(preset_path).map_err(|e| {
@@ -89,6 +90,7 @@ fn main() -> Result<()> {
 
         let report = app.data.apply_preset(&preset);
         report_opt = Some(report);
+        loaded_preset = Some(preset);
     }
 
     if let Some(ref job_title) = cli.job {
@@ -102,8 +104,8 @@ fn main() -> Result<()> {
         }
     }
 
-    // 4. Dry-Run / Validation Flag (--validate / --check)
-    if cli.validate {
+    // 4. Dry-Run / Validation Flag (--validate / --check / --lint)
+    if cli.validate || (cli.lint && cli.export.is_none() && !cli.dump_screen) {
         let mut report = report_opt.unwrap_or_default();
         if let Ok(telemetry) = pdf::inspect_layout(&app.data, cli.max_pages) {
             if telemetry.resume_overflow {
@@ -121,6 +123,17 @@ fn main() -> Result<()> {
                 ));
             }
             report.layout_telemetry = Some(telemetry);
+        }
+
+        if cli.lint {
+            let lint_report = app.data.lint(loaded_preset.as_ref());
+            for issue in &lint_report.issues {
+                report.warnings.push(format!(
+                    "[lint:{}] {}: {}",
+                    issue.code, issue.field, issue.message
+                ));
+            }
+            report.lint_report = Some(lint_report);
         }
 
         let status = if report.has_unmatched() {

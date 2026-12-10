@@ -742,3 +742,156 @@ fn test_preset_schema_includes_company_layout_and_notes() {
     assert!(schema.contains("max_pages:"));
     assert!(schema.contains("NOTE on Project Ordering & Content:"));
 }
+
+#[test]
+fn test_experience_preset_hides_unlisted_companies() {
+    let mut app = create_mock_app();
+    app.data.experience.push(Experience {
+        role: "Backend Engineer".to_string(),
+        company: "BetaSystems".to_string(),
+        location: "Remote".to_string(),
+        date: "2022-2024".to_string(),
+        summary: "Built APIs".to_string(),
+        bullets: vec!["Handled queues".to_string()],
+        is_visible: true,
+        hidden_bullets: vec![],
+    });
+
+    // When experience is omitted from preset, all entries remain visible
+    let empty_exp_preset = crate::models::SelectionPreset::default();
+    app.data.apply_preset(&empty_exp_preset);
+    assert_eq!(app.data.to_filtered_data().experience.len(), 2);
+
+    // When experience lists only "Corp", "BetaSystems" is hidden
+    let filtered_exp_preset = crate::models::SelectionPreset {
+        experience: Some(vec![crate::models::ExperienceFilter {
+            company: "Corp".to_string(),
+            bullets: Some(vec!["Bullet 1".to_string()]),
+        }]),
+        ..Default::default()
+    };
+    app.data.apply_preset(&filtered_exp_preset);
+    let filtered = app.data.to_filtered_data();
+    assert_eq!(filtered.experience.len(), 1);
+    assert_eq!(filtered.experience[0].company, "Corp");
+    assert_eq!(filtered.experience[0].bullets, vec!["Bullet 1".to_string()]);
+}
+
+#[test]
+fn test_lint_clean_preset_passes() {
+    let mut app = create_mock_app();
+    let para1 = std::iter::repeat("word").take(110).collect::<Vec<_>>().join(" ");
+    let para2 = std::iter::repeat("code").take(110).collect::<Vec<_>>().join(" ");
+
+    let preset = crate::models::SelectionPreset {
+        target_company: Some("Acme Corp".to_string()),
+        job_title: Some("Software Engineer".to_string()),
+        professional_summary: Some("Systems engineer focused on reliable Rust services.".to_string()),
+        cover_letter: Some(crate::models::types::CoverLetterPreset {
+            company: "Acme Corp".to_string(),
+            recipient: Some("Platform Engineering Team".to_string()),
+            date: Some("10 December 2026".to_string()),
+            address: None,
+            subject: Some("Application for Software Engineer".to_string()),
+            paragraphs: vec![para1, para2],
+            sign_off: Some("Sincerely,".to_string()),
+        }),
+        ..Default::default()
+    };
+
+    let mut report = app.data.apply_preset(&preset);
+    let lint_report = app.data.lint(Some(&preset));
+    assert!(!lint_report.has_issues(), "Unexpected lint issues: {:?}", lint_report.issues);
+    assert_eq!(lint_report.cover_letter_word_count, Some(220));
+
+    report.lint_report = Some(lint_report);
+    assert!(!report.has_unmatched());
+
+    let json_val = report.to_json_value("success", None);
+    assert_eq!(json_val["validation"]["lint"]["status"], "ok");
+    assert_eq!(json_val["validation"]["lint"]["cover_letter_word_count"], 220);
+    assert_eq!(json_val["validation"]["lint"]["issue_count"], 0);
+}
+
+#[test]
+fn test_lint_detects_all_prose_and_metadata_issues() {
+    let mut app = create_mock_app();
+    let preset = crate::models::SelectionPreset {
+        target_company: Some("Acme Corp".to_string()),
+        job_title: Some("Software Engineer".to_string()),
+        professional_summary: Some("Systems engineer—leveraging Rust.".to_string()),
+        cover_letter: Some(crate::models::types::CoverLetterPreset {
+            company: "Different Corp".to_string(),
+            recipient: Some("Jane Doe, Engineering Manager".to_string()),
+            date: Some("auto".to_string()),
+            address: None,
+            subject: Some("Application".to_string()),
+            paragraphs: vec![
+                "I am thrilled to seamlessly apply for this role.".to_string(),
+            ],
+            sign_off: None,
+        }),
+        ..Default::default()
+    };
+
+    let mut report = app.data.apply_preset(&preset);
+    let lint_report = app.data.lint(Some(&preset));
+    assert!(lint_report.has_issues());
+
+    let codes: Vec<&str> = lint_report.issues.iter().map(|i| i.code.as_str()).collect();
+    assert!(codes.contains(&"em_dash"), "Missing em_dash in {:?}", codes);
+    assert!(codes.contains(&"banned_cliche"), "Missing banned_cliche in {:?}", codes);
+    assert!(codes.contains(&"company_mismatch"), "Missing company_mismatch in {:?}", codes);
+    assert!(codes.contains(&"recipient_comma"), "Missing recipient_comma in {:?}", codes);
+    assert!(
+        codes.contains(&"cover_letter_word_count"),
+        "Missing cover_letter_word_count in {:?}",
+        codes
+    );
+
+    let offending: Vec<&str> = lint_report
+        .issues
+        .iter()
+        .filter_map(|i| i.offending_text.as_deref())
+        .collect();
+    assert!(offending.contains(&"leveraging"));
+    assert!(offending.contains(&"thrilled"));
+    assert!(offending.contains(&"seamless"));
+
+    report.lint_report = Some(lint_report);
+    assert!(report.has_unmatched());
+
+    let json_val = report.to_json_value("failed", None);
+    assert_eq!(json_val["validation"]["lint"]["status"], "failed");
+    assert!(json_val["validation"]["lint"]["issue_count"].as_u64().unwrap() >= 6);
+}
+
+#[test]
+fn test_lint_detects_overlong_cover_letter() {
+    let mut app = create_mock_app();
+    let long_para = std::iter::repeat("rust").take(265).collect::<Vec<_>>().join(" ");
+    let preset = crate::models::SelectionPreset {
+        target_company: Some("Acme Corp".to_string()),
+        job_title: Some("Software Engineer".to_string()),
+        cover_letter: Some(crate::models::types::CoverLetterPreset {
+            company: "Acme Corp".to_string(),
+            recipient: Some("Hiring Team".to_string()),
+            date: Some("auto".to_string()),
+            address: None,
+            subject: Some("Application".to_string()),
+            paragraphs: vec![long_para],
+            sign_off: None,
+        }),
+        ..Default::default()
+    };
+
+    app.data.apply_preset(&preset);
+    let lint_report = app.data.lint(Some(&preset));
+    assert_eq!(lint_report.cover_letter_word_count, Some(265));
+    assert!(
+        lint_report
+            .issues
+            .iter()
+            .any(|i| i.code == "cover_letter_word_count")
+    );
+}

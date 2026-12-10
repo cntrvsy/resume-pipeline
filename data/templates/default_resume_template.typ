@@ -92,10 +92,10 @@
 #let skill_category_rank(cat) = {
   let c = lower(cat)
   if c.contains("language") { "0" }
-  else if c.contains("ai") or c.contains("slm") or c.contains("ml") { "1" }
+  else if c.contains(regex("\\b(ai|slm|ml|llm)\\b")) { "1" }
   else if c.contains("full-stack") or c.contains("backend") or c.contains("frontend") or c.contains("web") { "2" }
   else if c.contains("agentic") or c.contains("interactive") or c.contains("systems") or c.contains("data") or c.contains("bi") or c.contains("analytics") { "3" }
-  else if c.contains("database") or c.contains("storage") or c.contains("cloud") or c.contains("infra") { "4" }
+  else if c.contains("database") or c.contains("storage") or c.contains("cloud") or c.contains("infra") or c.contains("container") or c.contains("docker") { "4" }
   else if c.contains("test") or c.contains("quality") or c.contains("reliab") or c.contains("deliver") or c.contains("perf") or c.contains("prod") or c.contains("process") { "5" }
   else { "6" }
 }
