@@ -34,6 +34,26 @@ impl InstallPaths {
     }
 }
 
+/// Returns `true` when executed from inside a mounted Linux AppImage.
+pub fn is_running_as_appimage() -> bool {
+    std::env::var_os("APPIMAGE").is_some_and(|v| !v.is_empty())
+}
+
+fn resolve_self_exe_from(appimage: Option<OsString>, current_exe: PathBuf) -> PathBuf {
+    match appimage {
+        Some(path) if !path.is_empty() => PathBuf::from(path),
+        _ => current_exe,
+    }
+}
+
+/// Resolves the persistent executable path, preferring `$APPIMAGE` over `/tmp/.mount_*`.
+pub fn resolve_self_exe() -> io::Result<PathBuf> {
+    Ok(resolve_self_exe_from(
+        std::env::var_os("APPIMAGE"),
+        std::env::current_exe()?,
+    ))
+}
+
 /// Resolves `$XDG_DATA_HOME` or falls back to `$HOME/.local/share`.
 pub fn resolve_xdg_data_dir() -> io::Result<PathBuf> {
     if let Some(dir) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
@@ -89,7 +109,7 @@ pub fn render_desktop_entry(exe: &Path, workdir: Option<&Path>) -> String {
          Icon={APP_ID}\n\
          Terminal=false\n\
          Type=Application\n\
-         Categories=Office;Utility;ConsoleOnly;\n\
+         Categories=Office;Utility;\n\
          StartupWMClass={APP_ID}\n\
          StartupNotify=true\n\
          Keywords=resume;cv;typst;yaml;tui;pdf;\n"
@@ -143,6 +163,9 @@ pub fn install_desktop_integration(exe: &Path) -> io::Result<InstallPaths> {
 
 /// Silently installs missing XDG icons/`.desktop` integration on first `--window` launch.
 pub fn ensure_desktop_integration_installed(exe: &Path) {
+    if is_running_as_appimage() {
+        return;
+    }
     let Ok(data_dir) = resolve_xdg_data_dir() else {
         return;
     };
@@ -297,12 +320,17 @@ pub fn build_terminal_launch_args(
 
 /// Ensures desktop integration is installed and spawns `resume-pipeline` inside a floating terminal window.
 pub fn launch_in_dedicated_terminal(extra_args: &[OsString]) -> io::Result<()> {
-    let exe = std::env::current_exe()?;
+    let exe = resolve_self_exe()?;
     ensure_desktop_integration_installed(&exe);
     let term_path = find_terminal_binary()?;
     let term_str = term_path.to_string_lossy();
     let args = build_terminal_launch_args(&term_str, &exe, extra_args);
-    Command::new(&term_path).args(&args).spawn()?;
+    let mut cmd = Command::new(&term_path);
+    cmd.args(&args);
+    if let Some(workdir) = resolve_data_workdir(&exe) {
+        cmd.current_dir(workdir);
+    }
+    cmd.spawn()?;
     Ok(())
 }
 
@@ -395,5 +423,21 @@ mod tests {
                 "/usr/bin/resume-pipeline",
             ]
         );
+    }
+
+    #[test]
+    fn test_resolve_self_exe_prefers_appimage_env() {
+        let current = PathBuf::from("/tmp/.mount_resumeXYZ/usr/bin/resume-pipeline");
+        let appimage = PathBuf::from("/home/user/Applications/resume-pipeline-x86_64.AppImage");
+
+        assert_eq!(
+            resolve_self_exe_from(Some(appimage.as_os_str().to_os_string()), current.clone()),
+            appimage
+        );
+        assert_eq!(
+            resolve_self_exe_from(Some(OsString::new()), current.clone()),
+            current
+        );
+        assert_eq!(resolve_self_exe_from(None, current.clone()), current);
     }
 }

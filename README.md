@@ -10,25 +10,18 @@ A Terminal User Interface (TUI) & CLI application built with **Ratatui** for gen
 
 ### Installation
 
-#### Linux Archive (Includes Desktop Icon & Floating Launcher)
-1. Download `resume-pipeline-x86_64-linux.tar.gz` and `resume-data.zip` from [Releases](https://github.com/cntrvsy/resume-pipeline/releases).
-2. Extract both archives and run `./install.sh` (installs the binary to `~/.local/bin` and registers `.desktop` + `hicolor` icons in `~/.local/share`):
+#### Linux AppImage (Recommended for Gear Lever / One-Click Icon)
+1. Download `resume-pipeline-x86_64.AppImage` and `resume-data.zip` from [Releases](https://github.com/cntrvsy/resume-pipeline/releases).
+2. Unzip `resume-data.zip` into the same directory as the AppImage (or your working directory) so `data/` is available:
    ```bash
-   tar -xzf resume-pipeline-x86_64-linux.tar.gz
-   unzip resume-data.zip -d resume-pipeline-x86_64-linux/
-   cd resume-pipeline-x86_64-linux && ./install.sh
+   chmod +x resume-pipeline-x86_64.AppImage
+   unzip resume-data.zip
    ```
+3. Integrate `resume-pipeline-x86_64.AppImage` with **Gear Lever** (or run `./resume-pipeline-x86_64.AppImage` directly; pass `APPIMAGE_EXTRACT_AND_RUN=1` in headless/container environments without FUSE).
 
-#### Standalone Binary (Linux / macOS / Windows)
+#### Standalone Binary (macOS / Windows)
 1. Download the platform binary and `resume-data.zip` from [Releases](https://github.com/cntrvsy/resume-pipeline/releases).
-2. Unzip `resume-data.zip` into the same directory as the executable.
-3. Run the executable (on Linux, pass `--install-desktop` to register its app icon, or `--window` to open a dedicated floating terminal):
-   ```bash
-   ./resume-pipeline
-   ```
-
-#### Arch Linux / CachyOS (`PKGBUILD`)
-A packaging recipe is available at [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD) to install system-wide (`/usr/bin`, `/usr/share/applications`, and `/usr/share/icons/hicolor`).
+2. Unzip `resume-data.zip` into the same directory as the executable and run it.
 
 ### Building from Source
 
@@ -44,6 +37,7 @@ cargo run --release
 - **Dynamic Profiles**: Quickly switch between multiple job titles and summaries.
 - **YAML Driven**: Maintain your master resume data in simple, version-controllable YAML files.
 - **AI Selection Presets (Zero Content Drift)**: Enforce 100% truthful item selection from `data/*.yaml` using keyword/substring matching.
+- **Bundled Agent Skill (`tailor-cv`)**: Ships with `.agents/skills/tailor-cv/SKILL.md` and `data/career_rules.md` for eligibility triage, automated `--validate --json` repair loops, cliché linting, and headless PDF export in agentic IDEs.
 - **Tailored Cover Letters**: Generate professional, matching single-page cover letters without AI cliches, directly aligned to company mission and context.
 - **Decoupled Document Export**: Export resume only, cover letter only, or both simultaneously with collision-free naming.
 - **Non-Interactive Batch Mode**: Headless PDF generation for scripts and automated pipelines.
@@ -92,69 +86,45 @@ AI generation is completely optional. Because presets are plain-text YAML files,
    resume-pipeline --preset data/presets/company_name.yaml --export data/output/
    ```
 
+### Bundled Agent Skill (Recommended for Agentic IDEs)
+
+`resume-data.zip` and this repository ship with a ready-to-use workspace skill at [`.agents/skills/tailor-cv/SKILL.md`](.agents/skills/tailor-cv/SKILL.md) plus customizable personal constraints in [`data/career_rules.md`](data/career_rules.md).
+
+In agentic coding environments (Google Antigravity, Claude Code, Cursor, Codex, etc.), open the directory containing your `resume-pipeline` binary, `data/`, and `.agents/`, then paste any job description (or invoke `/tailor-cv`). The skill automatically:
+
+1. **Triages Eligibility (`HARD BLOCK` / `STRETCH` / `CLEAR FIT`)** against `data/profile.yaml`, `data/education.yaml`, `data/experience.yaml`, and `data/career_rules.md` before wasting time on ineligible roles.
+2. **Discovers Schema & Items** via `--dump-schema` and `--list-items`.
+3. **Drafts & Lints** `data/presets/<company>_<role>.yaml` (enforcing zero content drift and grepping out AI clichés).
+4. **Validates & Repairs** via `--validate --json` until all items match and page budgets pass.
+5. **Compiles & Inspects** final PDFs in `data/output/`.
+
 ### System Prompt Template for AI Agents
 
-Copy and paste this prompt to an LLM along with the job description:
+#### Option A: Coding Agents without `.agents/skills/` Support
+
+Paste this prompt along with the job description into any terminal-enabled coding agent:
 
 ```markdown
-You are an expert technical career strategist and resume curator.
+You are an expert technical career strategist and resume curator operating inside this workspace.
 I am applying for the following job:
 """
 [PASTE JOB DESCRIPTION HERE]
 """
 
-### Context & Source Data
+### End-to-End Workflow (Execute All Steps Using resume-pipeline)
 
-Inspect my source data files in `data/`:
-
-- `data/jobtitles.yaml` (available titles, summaries, and skill sets)
-- `data/experience.yaml` (work history and verifiable bullet points)
-- `data/projects.yaml` (technical projects and architecture details)
-- `data/education.yaml` (educational background)
-- `data/profile.yaml` (personal contact details)
-
-Adhere strictly to the schema from `resume-pipeline --dump-schema`.
-
-### Requirements
-
-#### 1. Resume Selection (Zero Content Drift)
-
-- Select the best matching `job_title` from `data/jobtitles.yaml`.
-- Craft a tailored 2-3 sentence `professional_summary` highlighting relevant core strengths.
-- Select matching `projects`, `education`, and specific `experience` bullet keyword substrings.
-- **CRITICAL RULE**: Do not invent facts or hallucinate tools/roles. Only select items present in `data/*.yaml`.
-
-#### 2. Cover Letter Generation (Human, Non-Robotic Tone)
-
-If the application benefits from a cover letter, populate the `cover_letter:` block:
-
-- `company`: The target company name.
-- `recipient`: The hiring team or manager (e.g. "Platform Engineering Team", "Jane Doe").
-- `date`: Set to "auto" (or specify current date).
-- `subject`: Concise subject line (e.g. "Application for Senior Distributed Systems Engineer").
-- `paragraphs`: Exactly 3 to 4 concise paragraphs (250 - 320 words total, strictly fitting on one page):
-  - **Paragraph 1 (The Hook & Company Alignment)**: Do NOT use generic pleasantries. Point directly to an actual technical challenge, public product initiative, architecture shift, or company value extracted from the job description and explain why it resonates with your engineering focus.
-  - **Paragraph 2 (The Proven Anchor)**: Anchor your technical qualifications around 1 or 2 concrete projects or experience bullets from `data/experience.yaml` or `data/projects.yaml`. Highlight the problem, your approach, and measurable outcome (e.g., latency reduction, reliability, throughput).
-  - **Paragraph 3 (The Alignment & Value Add)**: Connect how your hands-on perspective bridges what the team is currently building or scaling.
-  - **Paragraph 4 (Call to Action)**: A direct, professional closing expressing enthusiasm to discuss technical roadmaps.
-
-#### 3. Tone & Anti-AI-ese Guidelines
-
-- **VOICE**: Write in the direct, active first-person voice of a competent senior engineer speaking to an engineering peer or manager.
-- **STRICT NEGATIVE CONSTRAINTS (BANNED PHRASES)**:
-  Do NOT use any of these AI cliches:
-  - "I am writing to express my enthusiastic interest in..."
-  - "I am confident that my unique blend/synergy of..."
-  - "A proven track record of driving..."
-  - "A testament to my dedication..."
-  - "Thrilled by the prospect of...", "delve", "foster", "pivotal", "spearhead", "beacon".
-- Avoid generic corporate praise like "I have always admired your commitment to innovation." Be specific or omit it.
-- No M dashes or sentences that follow the structure "Its not X but Y"
-
-### Output Format
-
-Output ONLY valid YAML matching `resume-pipeline --dump-schema`. Do not wrap with conversational chatter.
+1. **Triage Eligibility First**: Read `data/profile.yaml`, `data/education.yaml`, `data/experience.yaml`, `data/projects.yaml`, `data/jobtitles.yaml`, and `data/career_rules.md` (if present). If the candidate hits a hard statutory, enrollment, visa, clearance, or severe seniority disqualifier, STOP and explain why before generating files.
+2. **Discover Schema & Items**: Run `./resume-pipeline --dump-schema` and `./resume-pipeline --list-items` (or `resume-pipeline` on PATH).
+3. **Draft & Save Selection Preset**: Write `data/presets/<company>_<role>.yaml` (lowercase `snake_case`). Remember `bullets:` are 4-8 word verbatim substring filters copied from `--list-items`, NOT rewritten sentences. Keep `target_company` identical to `cover_letter.company`, and set `cover_letter.recipient` to a name or team without a comma/title suffix.
+4. **Lint & Validate Loop**: Check the preset for banned AI cliches (`delve`, `foster`, `pivotal`, `spearhead`, `beacon`, `seamless`, `leverage`, `synergy`, `thrilled`, `testament`, `proven track record`, `unique blend`, em-dashes), then run `resume-pipeline --preset data/presets/<company>_<role>.yaml --validate --json` and fix any missing matches or page overflows until `warnings` is `[]` and `layout.status` is `"ok"`.
+5. **Export & Verify**: Run `resume-pipeline --preset data/presets/<company>_<role>.yaml --export data/output/`, inspect the compiled PDF(s) if supported, and report the preset path, PDF path(s), and validation summary.
 ```
+
+#### Option B: Chat-Only Web LLMs (No Terminal / File Access)
+
+If using a browser chat without terminal tools, paste your `data/*.yaml` files + `resume-pipeline --dump-schema` output alongside the job description and ask the model to:
+
+> `Output ONLY valid YAML matching resume-pipeline --dump-schema using verbatim bullet substrings from data/*.yaml, with zero invented skills or AI cliches.`
 
 ## CLI Commands & Flags
 
@@ -168,6 +138,7 @@ Output ONLY valid YAML matching `resume-pipeline --dump-schema`. Do not wrap wit
 | `--dump-screen`         | Render initial TUI frame to stdout as ASCII text for inspection                   |
 | `--list-items`          | List all selectable job titles, projects, education, and experience bullets       |
 | `-c`, `--validate`      | Dry-run preset validation without compiling PDF or launching TUI                  |
+| `--lint`                | Lint preset prose (200–260 word cover letter, clichés, em-dashes, salutation)     |
 | `--json`                | Output machine-readable JSON status and diagnostics                               |
 | `--window`              | Launch TUI in a dedicated floating terminal window (`112×30`)                     |
 | `--install-desktop`     | Install XDG `.desktop` entry and `hicolor` icons to `~/.local/share`              |
@@ -211,7 +182,12 @@ for_window [app_id="io.github.resume_pipeline"] floating enable
 
 ```text
 .
+├── .agents/
+│   └── skills/
+│       └── tailor-cv/
+│           └── SKILL.md                   # Bundled AI agent tailoring & eligibility skill
 ├── data/
+│   ├── career_rules.md                    # Optional personal visa, stack & hygiene rules
 │   ├── profile.yaml                       # Personal info
 │   ├── experience.yaml                    # Work history (toggable bullets)
 │   ├── jobtitles.yaml                     # Titles & summaries

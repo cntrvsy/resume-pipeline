@@ -83,6 +83,48 @@ impl LayoutTelemetry {
     }
 }
 
+pub const COVER_LETTER_MIN_WORDS: usize = 200;
+pub const COVER_LETTER_MAX_WORDS: usize = 260;
+
+pub const BANNED_CLICHES: &[&str] = &[
+    "delve",
+    "delving",
+    "foster",
+    "pivotal",
+    "spearhead",
+    "beacon",
+    "seamless",
+    "leverage",
+    "leveraging",
+    "synergy",
+    "thrilled",
+    "testament",
+    "proven track record",
+    "unique blend",
+    "writing to express",
+];
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LintIssue {
+    pub code: String,
+    pub field: String,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offending_text: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct LintReport {
+    pub cover_letter_word_count: Option<usize>,
+    pub issues: Vec<LintIssue>,
+}
+
+impl LintReport {
+    pub fn has_issues(&self) -> bool {
+        !self.issues.is_empty()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ValidationReport {
     pub matched_job_title: Option<String>,
@@ -104,6 +146,7 @@ pub struct ValidationReport {
     pub cover_letter_company: Option<String>,
     pub target_company: Option<String>,
     pub layout_telemetry: Option<LayoutTelemetry>,
+    pub lint_report: Option<LintReport>,
     pub warnings: Vec<String>,
 }
 
@@ -116,6 +159,7 @@ impl ValidationReport {
             || !self.unmatched_companies.is_empty()
             || !self.unmatched_bullets.is_empty()
             || self.layout_telemetry.as_ref().map_or(false, |lt| lt.has_overflow())
+            || self.lint_report.as_ref().map_or(false, |lr| lr.has_issues())
     }
 
     pub fn print_summary(&self) {
@@ -214,6 +258,24 @@ impl ValidationReport {
             }
         }
 
+        if let Some(ref lr) = self.lint_report {
+            let wc_note = lr
+                .cover_letter_word_count
+                .map(|wc| format!(" (cover letter: {} words)", wc))
+                .unwrap_or_default();
+            if lr.has_issues() {
+                println!("│  ✗ Lint: {} issue(s){}", lr.issues.len(), wc_note);
+                for issue in &lr.issues {
+                    println!(
+                        "│  ✗ Lint [{}] ({}): {}",
+                        issue.field, issue.code, issue.message
+                    );
+                }
+            } else {
+                println!("│  ✓ Lint: Passed{}", wc_note);
+            }
+        }
+
         if !self.warnings.is_empty() {
             println!("├─────────────────────────────────────────────────────────────────┤");
             for warning in &self.warnings {
@@ -281,6 +343,22 @@ impl ValidationReport {
             }
         }
 
+        if let Some(ref lr) = self.lint_report {
+            if let Some(obj) = validation_obj.as_object_mut() {
+                obj.insert(
+                    "lint".to_string(),
+                    serde_json::json!({
+                        "status": if lr.has_issues() { "failed" } else { "ok" },
+                        "cover_letter_word_count": lr.cover_letter_word_count,
+                        "min_cover_letter_words": COVER_LETTER_MIN_WORDS,
+                        "max_cover_letter_words": COVER_LETTER_MAX_WORDS,
+                        "issue_count": lr.issues.len(),
+                        "issues": lr.issues
+                    }),
+                );
+            }
+        }
+
         serde_json::json!({
             "status": status,
             "output_path": output_path,
@@ -303,7 +381,108 @@ fn match_score(target: &str, query: &str) -> Option<u8> {
     }
 }
 
+fn contains_phrase_at_word_start(haystack_lower: &str, needle: &str) -> bool {
+    haystack_lower.match_indices(needle).any(|(idx, _)| {
+        idx == 0
+            || !haystack_lower[..idx]
+                .chars()
+                .next_back()
+                .is_some_and(char::is_alphanumeric)
+    })
+}
+
+fn lint_text_field(text: &str, field: &str, issues: &mut Vec<LintIssue>) {
+    if text.contains('—') {
+        issues.push(LintIssue {
+            code: "em_dash".to_string(),
+            field: field.to_string(),
+            message: "Contains an em-dash ('—'); replace with standard punctuation".to_string(),
+            offending_text: Some("—".to_string()),
+        });
+    }
+
+    let lower = text.to_lowercase();
+    for &phrase in BANNED_CLICHES {
+        if contains_phrase_at_word_start(&lower, phrase) {
+            issues.push(LintIssue {
+                code: "banned_cliche".to_string(),
+                field: field.to_string(),
+                message: format!("Contains banned cliché phrase '{}'", phrase),
+                offending_text: Some(phrase.to_string()),
+            });
+        }
+    }
+}
+
 impl ResumeData {
+    /// Lints preset prose and cover-letter metadata against style and formatting invariants.
+    pub fn lint(&self, preset: Option<&SelectionPreset>) -> LintReport {
+        let mut issues = Vec::new();
+        let mut cover_letter_word_count = None;
+
+        if let Some(ref summary) = self.professional_summary {
+            lint_text_field(summary, "professional_summary", &mut issues);
+        }
+
+        if let Some(ref cl) = self.cover_letter {
+            if let Some(tc) = preset.and_then(|p| p.target_company.as_deref()) {
+                if tc.trim() != cl.company.trim() {
+                    issues.push(LintIssue {
+                        code: "company_mismatch".to_string(),
+                        field: "cover_letter.company".to_string(),
+                        message: format!(
+                            "cover_letter.company ('{}') does not match target_company ('{}')",
+                            cl.company, tc
+                        ),
+                        offending_text: Some(cl.company.clone()),
+                    });
+                }
+            }
+
+            if let Some(rec) = cl.recipient.as_deref() {
+                if rec.contains(',') {
+                    issues.push(LintIssue {
+                        code: "recipient_comma".to_string(),
+                        field: "cover_letter.recipient".to_string(),
+                        message: "Recipient contains a comma; use a plain person or team name without a title suffix".to_string(),
+                        offending_text: Some(rec.to_string()),
+                    });
+                }
+            }
+
+            let wc: usize = cl
+                .paragraphs
+                .iter()
+                .map(|p| p.split_whitespace().count())
+                .sum();
+            cover_letter_word_count = Some(wc);
+            if wc < COVER_LETTER_MIN_WORDS || wc > COVER_LETTER_MAX_WORDS {
+                issues.push(LintIssue {
+                    code: "cover_letter_word_count".to_string(),
+                    field: "cover_letter.paragraphs".to_string(),
+                    message: format!(
+                        "Cover letter is {} words; target {}-{} words",
+                        wc, COVER_LETTER_MIN_WORDS, COVER_LETTER_MAX_WORDS
+                    ),
+                    offending_text: None,
+                });
+            }
+
+            if let Some(ref subj) = cl.subject {
+                lint_text_field(subj, "cover_letter.subject", &mut issues);
+            }
+
+            for (idx, para) in cl.paragraphs.iter().enumerate() {
+                lint_text_field(para, &format!("cover_letter.paragraphs[{idx}]"), &mut issues);
+            }
+        }
+
+        LintReport {
+            cover_letter_word_count,
+            issues,
+        }
+    }
+
     pub fn apply_preset(&mut self, preset: &SelectionPreset) -> ValidationReport {
         let mut report = ValidationReport::default();
 
@@ -496,6 +675,11 @@ impl ResumeData {
 
         // 4. Experience & Bullet Substring Matching
         if let Some(ref exp_filters) = preset.experience {
+            for exp in &mut self.experience {
+                exp.is_visible = false;
+                exp.hidden_bullets.clear();
+            }
+
             for exp_filter in exp_filters {
                 let comp_req_lower = exp_filter.company.to_lowercase();
 

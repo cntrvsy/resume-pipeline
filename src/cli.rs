@@ -52,6 +52,10 @@ pub struct Cli {
     #[arg(short = 'c', long, alias = "check")]
     pub validate: bool,
 
+    /// Lint preset prose (cover-letter word count 200-260, banned clichés/em-dashes, salutation, company alignment)
+    #[arg(long)]
+    pub lint: bool,
+
     /// List all selectable job titles, projects, education, and experience bullets
     #[arg(long, alias = "dump-data")]
     pub list_items: bool,

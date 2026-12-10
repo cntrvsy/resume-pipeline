@@ -76,9 +76,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # 1. Zip the Data Folder
-      - name: Zip Data Folder
-        run: zip -r resume-data.zip data/
+      # 1. Zip the Data Folder + Bundled Agent Skill
+      - name: Zip Data Folder & Agent Skill
+        run: zip -r resume-data.zip data/ .agents/ -x "data/output/*.pdf"
 
       # 2. Download all built binaries
       - name: Download All Artifacts
@@ -87,22 +87,41 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      # 3. Package Linux desktop tarball (binary + installer + .desktop + icons)
-      - name: Package Linux Release Tarball
+      # 3. Package Linux AppImage (Gear Lever & desktop icon compatible)
+      - name: Package Linux AppImage
         run: |
-          PKG_NAME="resume-pipeline-x86_64-linux"
-          mkdir -p "${PKG_NAME}"
-          cp artifacts/resume-pipeline-linux-x86_64 "${PKG_NAME}/resume-pipeline"
-          chmod +x "${PKG_NAME}/resume-pipeline"
-          cp install.sh "${PKG_NAME}/"
-          cp assets/io.github.resume_pipeline.desktop "${PKG_NAME}/"
-          cp assets/io.github.resume_pipeline.metainfo.xml "${PKG_NAME}/"
-          cp assets/icon-256.png "${PKG_NAME}/"
-          cp assets/resume-pipeline.png "${PKG_NAME}/"
-          cp assets/resume-pipeline.svg "${PKG_NAME}/"
-          cp README.md "${PKG_NAME}/"
-          cp LICENSE "${PKG_NAME}/"
-          tar -czf "${PKG_NAME}.tar.gz" "${PKG_NAME}"
+          APP_ID="io.github.resume_pipeline"
+          APP_DIR="AppDir"
+          mkdir -p \
+            "${APP_DIR}/usr/bin" \
+            "${APP_DIR}/usr/share/applications" \
+            "${APP_DIR}/usr/share/metainfo" \
+            "${APP_DIR}/usr/share/icons/hicolor/scalable/apps" \
+            "${APP_DIR}/usr/share/icons/hicolor/128x128/apps" \
+            "${APP_DIR}/usr/share/icons/hicolor/256x256/apps"
+
+          cp artifacts/resume-pipeline-linux-x86_64 "${APP_DIR}/usr/bin/resume-pipeline"
+          chmod +x "${APP_DIR}/usr/bin/resume-pipeline"
+
+          cat <<'EOF' > "${APP_DIR}/AppRun"
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/resume-pipeline" "$@"
+          EOF
+          chmod +x "${APP_DIR}/AppRun"
+
+          cp "assets/${APP_ID}.desktop" "${APP_DIR}/${APP_ID}.desktop"
+          cp "assets/${APP_ID}.desktop" "${APP_DIR}/usr/share/applications/${APP_ID}.desktop"
+          cp "assets/${APP_ID}.metainfo.xml" "${APP_DIR}/usr/share/metainfo/${APP_ID}.metainfo.xml"
+          cp "assets/icon-256.png" "${APP_DIR}/${APP_ID}.png"
+          ln -sf "${APP_ID}.png" "${APP_DIR}/.DirIcon"
+          cp "assets/resume-pipeline.svg" "${APP_DIR}/usr/share/icons/hicolor/scalable/apps/${APP_ID}.svg"
+          cp "assets/resume-pipeline.png" "${APP_DIR}/usr/share/icons/hicolor/128x128/apps/${APP_ID}.png"
+          cp "assets/icon-256.png" "${APP_DIR}/usr/share/icons/hicolor/256x256/apps/${APP_ID}.png"
+
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool --no-appstream "${APP_DIR}" resume-pipeline-x86_64.AppImage
 
       # 4. Create Release
       - name: Create GitHub Release
@@ -110,6 +129,7 @@ jobs:
         with:
           files: |
             resume-data.zip
-            resume-pipeline-x86_64-linux.tar.gz
-            artifacts/*
+            resume-pipeline-x86_64.AppImage
+            artifacts/resume-pipeline-windows-x86_64.exe
+            artifacts/resume-pipeline-macos-silicon
           generate_release_notes: true
